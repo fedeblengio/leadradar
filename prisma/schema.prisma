@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique @db.VarChar(255)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  nombre       String    @db.VarChar(255)
+  plan         Plan      @default(free)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  monitors     Monitor[]
+
+  @@map("users")
+}
+
+enum Plan {
+  free
+  starter
+  pro
+}
+
+model Monitor {
+  id          Int       @id @default(autoincrement())
+  name        String    @db.VarChar(255)
+  description String?   @db.Text
+  userId      Int       @map("user_id")
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  user     User      @relation(fields: [userId], references: [id])
+  keywords Keyword[]
+  leads    Lead[]
+
+  @@map("monitors")
+}
+
+model Keyword {
+  id             Int      @id @default(autoincrement())
+  term           String   @db.VarChar(255)
+  platformFilter String[] @default(["reddit", "google"]) @map("platform_filter")
+  subreddits     String[] @default([])
+  monitorId      Int      @map("monitor_id")
+
+  monitor Monitor @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@map("keywords")
+}
+
+model Lead {
+  id                Int        @id @default(autoincrement())
+  title             String?    @db.VarChar(500)
+  body              String     @db.Text
+  url               String     @db.Text
+  platform          String     @db.VarChar(50)
+  author            String?    @db.VarChar(255)
+  intentScore       Int        @default(0) @map("intent_score")
+  suggestedResponse String?    @map("suggested_response") @db.Text
+  status            LeadStatus @default(new)
+  monitorId         Int        @map("monitor_id")
+  externalId        String     @unique @map("external_id") @db.VarChar(255)
+  foundAt           DateTime   @default(now()) @map("found_at")
+
+  monitor Monitor      @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  actions LeadAction[]
+
+  @@map("leads")
+}
+
+enum LeadStatus {
+  new
+  contacted
+  converted
+  ignored
+}
+
+model LeadAction {
+  id        Int      @id @default(autoincrement())
+  type      String   @db.VarChar(50)
+  notes     String?  @db.Text
+  leadId    Int      @map("lead_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@map("lead_actions")
+}
